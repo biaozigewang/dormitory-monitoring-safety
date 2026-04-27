@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+models/*.pt
+models/dqn.pth
+models/face_db.json
+logs/
+faces/
+perception/pose_landmarker.task
+.deepface/
+*.h5

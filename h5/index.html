@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>宿舍安全预警</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111827;color:#fff;font-family:-apple-system,sans-serif;min-height:100vh}
+.header{background:#1f2937;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:18px;font-weight:600}
+.conn{display:flex;align-items:center;gap:6px;font-size:13px;color:#9ca3af}
+.dot{width:8px;height:8px;border-radius:50%;background:#6b7280}
+.dot.on{background:#22c55e;box-shadow:0 0 6px #22c55e}
+.status-card{margin:16px;border-radius:16px;padding:40px 20px;text-align:center;transition:background .4s}
+.status-icon{font-size:56px;display:block;margin-bottom:12px}
+.status-name{font-size:28px;font-weight:700;display:block}
+.status-time{font-size:13px;color:rgba(255,255,255,.6);display:block;margin-top:8px}
+.panel{margin:0 16px 16px;background:#1f2937;border-radius:12px;padding:16px}
+.panel-title{font-size:13px;color:#9ca3af;margin-bottom:12px}
+.bar-row{display:flex;align-items:center;margin-bottom:10px;gap:8px}
+.bar-label{font-size:13px;color:#d1d5db;width:70px;flex-shrink:0}
+.bar-bg{flex:1;background:#374151;border-radius:4px;height:8px}
+.bar-fill{height:8px;border-radius:4px;transition:width .3s}
+.bar-val{font-size:12px;color:#9ca3af;width:36px;text-align:right;flex-shrink:0}
+.logs-panel{margin:0 16px 16px;background:#1f2937;border-radius:12px;padding:16px}
+.log-item{border-left:3px solid;padding:8px 12px;margin-bottom:8px;border-radius:0 8px 8px 0;background:#111827}
+.log-header{display:flex;justify-content:space-between;margin-bottom:4px}
+.log-name{font-size:14px;font-weight:600}
+.log-time{font-size:12px;color:#6b7280}
+.log-detail{font-size:12px;color:#9ca3af}
+.empty{text-align:center;color:#4b5563;padding:20px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🏠 宿舍安全预警</h1>
+  <div class="conn"><div class="dot" id="dot"></div><span id="conn-text">连接中...</span></div>
+</div>
+
+<!-- 实时视频 -->
+<div style="margin:16px;border-radius:12px;overflow:hidden;background:#000">
+  <img id="video-feed" src="/video" style="width:100%;display:block" alt="实时画面">
+</div>
+
+<div class="status-card" id="status-card" style="background:#16a34a">
+  <span class="status-icon" id="status-icon">✅</span>
+  <span class="status-name" id="status-name">安全</span>
+  <span class="status-time" id="status-time">--:--:--</span>
+</div>
+
+<div class="panel">
+  <div class="panel-title">检测数据</div>
+  <div class="bar-row">
+    <span class="bar-label">🔥 火焰</span>
+    <div class="bar-bg"><div class="bar-fill" id="bar-fire" style="width:0%;background:#ef4444"></div></div>
+    <span class="bar-val" id="val-fire">0%</span>
+  </div>
+  <div class="bar-row">
+    <span class="bar-label">💨 烟雾</span>
+    <div class="bar-bg"><div class="bar-fill" id="bar-smoke" style="width:0%;background:#6b7280"></div></div>
+    <span class="bar-val" id="val-smoke">0%</span>
+  </div>
+  <div class="bar-row">
+    <span class="bar-label">🧍 跌倒</span>
+    <div class="bar-bg"><div class="bar-fill" id="bar-fall" style="width:0%;background:#f97316"></div></div>
+    <span class="bar-val" id="val-fall">0%</span>
+  </div>
+  <div class="bar-row">
+    <span class="bar-label">🔊 异响</span>
+    <div class="bar-bg"><div class="bar-fill" id="bar-scream" style="width:0%;background:#a855f7"></div></div>
+    <span class="bar-val" id="val-scream">0%</span>
+  </div>
+</div>
+
+<div class="logs-panel">
+  <div class="panel-title">告警记录</div>
+  <div id="logs-list"><div class="empty">暂无告警</div></div>
+</div>
+
+<script>
+const COLORS = ['#16a34a','#ca8a04','#ea580c','#dc2626']
+const ICONS  = ['✅','⚠️','🔶','🚨']
+const NAMES  = ['安全','低级预警','高级预警','紧急警报']
+const logs   = []
+
+function setBar(id, val) {
+  const pct = Math.round(val * 100)
+  document.getElementById('bar-' + id).style.width = pct + '%'
+  document.getElementById('val-' + id).textContent = pct + '%'
+}
+
+function renderLogs() {
+  const el = document.getElementById('logs-list')
+  if (!logs.length) { el.innerHTML = '<div class="empty">暂无告警</div>'; return }
+  el.innerHTML = logs.slice(0, 20).map(d => `
+    <div class="log-item" style="border-color:${COLORS[d.level]}">
+      <div class="log-header">
+        <span class="log-name" style="color:${COLORS[d.level]}">${NAMES[d.level]}${d.fall_who ? ' — ' + d.fall_who : ''}</span>
+        <span class="log-time">${d.timestamp}</span>
+      </div>
+      <div class="log-detail">火焰 ${Math.round(d.fire*100)}%  烟雾 ${Math.round(d.smoke*100)}%  跌倒 ${Math.round(d.fall*100)}%  异响 ${Math.round(d.scream*100)}%</div>
+    </div>`).join('')
+}
+
+function onData(d) {
+  document.getElementById('status-card').style.background = COLORS[d.level]
+  document.getElementById('status-icon').textContent = ICONS[d.level]
+  document.getElementById('status-name').textContent = NAMES[d.level]
+  document.getElementById('status-time').textContent = d.timestamp
+  setBar('fire',   d.fire)
+  setBar('smoke',  d.smoke)
+  setBar('fall',   d.fall)
+  setBar('scream', d.scream)
+  if (d.level > 0) { logs.unshift(d); renderLogs() }
+  // 震动（移动端）
+  if (d.level >= 2 && navigator.vibrate) navigator.vibrate(d.level >= 3 ? 500 : 200)
+}
+
+function connect() {
+  const host = location.host
+  const ws = new WebSocket(`ws://${host}/ws`)
+  ws.onopen = () => {
+    document.getElementById('dot').classList.add('on')
+    document.getElementById('conn-text').textContent = '已连接'
+  }
+  ws.onmessage = e => { try { onData(JSON.parse(e.data)) } catch {} }
+  ws.onclose = () => {
+    document.getElementById('dot').classList.remove('on')
+    document.getElementById('conn-text').textContent = '重连中...'
+    setTimeout(connect, 3000)
+  }
+}
+
+connect()
+</script>
+</body>
+</html>
